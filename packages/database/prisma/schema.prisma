@@ -1,0 +1,288 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["audit", "auth", "automation", "citizen", "core"]
+}
+
+enum StatusMunicipio {
+  RASCUNHO
+  ATIVO
+  SUSPENSO
+
+  @@map("status_municipio")
+  @@schema("core")
+}
+
+enum StatusUsuario {
+  PENDENTE
+  ATIVO
+  SUSPENSO
+
+  @@map("status_usuario")
+  @@schema("auth")
+}
+
+model Usuario {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  emailNormalizado String        @unique @map("email_normalizado")
+  nomeExibicao     String        @map("nome_exibicao")
+  status           StatusUsuario @default(PENDENTE)
+  verificadoEm     DateTime?     @map("verificado_em") @db.Timestamptz(3)
+  identidades      Identidade[]
+  sessoes          Sessao[]
+  demandas         Demanda[]
+  eventosAuditoria EventoAuditoria[]
+  vinculosAnalytics VinculoAnalyticsInstitucional[]
+
+  @@map("usuarios")
+  @@schema("auth")
+}
+
+model Identidade {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId String  @map("usuario_id") @db.Uuid
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  provedor  String
+  subject   String
+
+  @@unique([provedor, subject])
+  @@index([usuarioId])
+  @@map("identidades")
+  @@schema("auth")
+}
+
+model Sessao {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId  String    @map("usuario_id") @db.Uuid
+  usuario    Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tokenHash  String    @unique @map("token_hash") @db.Char(64)
+  criadaEm   DateTime  @default(now()) @map("criada_em") @db.Timestamptz(3)
+  expiraEm   DateTime  @map("expira_em") @db.Timestamptz(3)
+  revogadaEm DateTime? @map("revogada_em") @db.Timestamptz(3)
+
+  @@index([usuarioId])
+  @@index([expiraEm])
+  @@map("sessoes")
+  @@schema("auth")
+}
+
+model Municipio {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  codigoIbge  String          @unique @map("codigo_ibge") @db.VarChar(7)
+  nome        String
+  uf          String          @db.VarChar(2)
+  slug        String
+  fuso        String
+  status      StatusMunicipio @default(RASCUNHO)
+  criadoEm    DateTime        @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime       @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  configuracao ConfiguracaoMunicipio?
+  instituicoes Instituicao[]
+  demandas     Demanda[]
+  eventosAuditoria EventoAuditoria[]
+  eventosOutbox EventoOutbox[]
+  vinculosAnalytics VinculoAnalyticsInstitucional[]
+
+  @@unique([uf, slug])
+  @@map("municipios")
+  @@schema("core")
+}
+
+model ConfiguracaoMunicipio {
+  municipioId String   @id @map("municipio_id") @db.Uuid
+  municipio   Municipio @relation(fields: [municipioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  idioma      String    @default("pt-BR")
+  versao      Int       @default(1)
+
+  @@map("municipio_configuracoes")
+  @@schema("core")
+}
+
+model Categoria {
+  id    String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug  String  @unique
+  nome  String
+  ativa Boolean @default(true)
+  demandas Demanda[]
+
+  @@map("categorias")
+  @@schema("core")
+}
+
+model Instituicao {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  municipioId  String    @map("municipio_id") @db.Uuid
+  municipio    Municipio @relation(fields: [municipioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  nome         String
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime  @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  orgaos       Orgao[]
+  vinculosAnalytics VinculoAnalyticsInstitucional[]
+
+  @@unique([municipioId, id])
+  @@map("instituicoes")
+  @@schema("core")
+}
+
+model Orgao {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  municipioId   String      @map("municipio_id") @db.Uuid
+  instituicaoId String      @map("instituicao_id") @db.Uuid
+  instituicao   Instituicao @relation(fields: [municipioId, instituicaoId], references: [municipioId, id], onDelete: Restrict, onUpdate: Restrict)
+  nome          String
+  criadoEm      DateTime    @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm  DateTime    @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  vinculosAnalytics VinculoAnalyticsInstitucional[]
+
+  @@unique([municipioId, id])
+  @@unique([municipioId, instituicaoId, id])
+  @@index([municipioId, instituicaoId])
+  @@map("orgaos")
+  @@schema("core")
+}
+
+enum PapelAnalyticsInstitucional {
+  COORDENADOR
+  GESTOR_ORGAO
+  OUVIDOR
+  GESTOR_MUNICIPAL
+  AUDITOR_INSTITUCIONAL
+
+  @@map("papel_analytics_institucional")
+  @@schema("auth")
+}
+
+model VinculoAnalyticsInstitucional {
+  id            String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId     String                     @map("usuario_id") @db.Uuid
+  municipioId   String                     @map("municipio_id") @db.Uuid
+  instituicaoId String?                    @map("instituicao_id") @db.Uuid
+  orgaoId       String?                    @map("orgao_id") @db.Uuid
+  papel         PapelAnalyticsInstitucional
+  verificadoEm  DateTime?                  @map("verificado_em") @db.Timestamptz(3)
+  expiraEm      DateTime?                  @map("expira_em") @db.Timestamptz(3)
+  revogadoEm    DateTime?                  @map("revogado_em") @db.Timestamptz(3)
+  usuario       Usuario                    @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  municipio     Municipio                  @relation(fields: [municipioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  instituicao   Instituicao?               @relation(fields: [municipioId, instituicaoId], references: [municipioId, id], onDelete: Restrict, onUpdate: Restrict, map: "vinculos_analytics_institucionais_instituicao_fkey")
+  orgao         Orgao?                     @relation(fields: [municipioId, instituicaoId, orgaoId], references: [municipioId, instituicaoId, id], onDelete: Restrict, onUpdate: Restrict, map: "vinculos_analytics_institucionais_orgao_fkey")
+
+  @@index([usuarioId, municipioId])
+  @@map("vinculos_analytics_institucionais")
+  @@schema("auth")
+}
+
+enum StatusOutbox {
+  PENDENTE
+  PROCESSADO
+  FALHOU
+
+  @@map("status_outbox")
+  @@schema("automation")
+}
+
+model EventoAuditoria {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  municipioId String   @map("municipio_id") @db.Uuid
+  municipio   Municipio @relation(fields: [municipioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  atorId      String    @map("ator_id") @db.Uuid
+  ator        Usuario   @relation(fields: [atorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  acao        String
+  recurso     String
+  recursoId   String    @map("recurso_id") @db.Uuid
+  resultado   String
+  motivo      String
+  requestId   String    @map("request_id") @db.Uuid
+  ocorridoEm  DateTime  @map("ocorrido_em") @db.Timestamptz(3)
+
+  @@index([municipioId, ocorridoEm])
+  @@map("eventos")
+  @@schema("audit")
+}
+
+model EventoOutbox {
+  eventId      String       @id @default(dbgenerated("gen_random_uuid()")) @map("event_id") @db.Uuid
+  municipioId  String       @map("municipio_id") @db.Uuid
+  municipio    Municipio    @relation(fields: [municipioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aggregateId  String       @map("aggregate_id") @db.Uuid
+  tipo         String
+  versao       Int          @default(1)
+  payload      Json
+  status       StatusOutbox @default(PENDENTE)
+  tentativas   Int          @default(0)
+  disponivelEm DateTime     @default(now()) @map("disponivel_em") @db.Timestamptz(3)
+  reservaId    String?      @map("reserva_id") @db.Uuid
+  correlationId String      @map("correlation_id") @db.Uuid
+  ocorridoEm   DateTime     @map("ocorrido_em") @db.Timestamptz(3)
+
+  @@index([status, ocorridoEm, eventId])
+  @@map("outbox")
+  @@schema("automation")
+}
+enum VisibilidadeDemanda {
+  PENDENTE_MODERACAO
+  PUBLICADA
+  RESTRITA
+  REJEITADA
+  ARQUIVADA
+
+  @@map("visibilidade_demanda")
+  @@schema("citizen")
+}
+
+enum EncaminhamentoDemanda {
+  NAO_ENCAMINHADA
+  ENCAMINHADA
+  RECEBIMENTO_CONFIRMADO
+  PROTOCOLO_OFICIAL_REGISTRADO
+  FALHA_ENCAMINHAMENTO
+
+  @@map("encaminhamento_demanda")
+  @@schema("citizen")
+}
+
+enum AtendimentoDemanda {
+  ABERTA
+  EM_TRIAGEM
+  ATRIBUIDA
+  EM_ATENDIMENTO
+  AGUARDANDO_INFORMACAO
+  CONCLUSAO_INFORMADA
+  RESOLVIDA_CONFIRMADA
+  REABERTA
+  ENCERRADA_SEM_RESOLUCAO
+
+  @@map("atendimento_demanda")
+  @@schema("citizen")
+}
+
+model Demanda {
+  id              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  codigoPublico   String                @default(dbgenerated("gen_random_uuid()")) @map("codigo_publico") @db.Uuid
+  municipioId     String                @map("municipio_id") @db.Uuid
+  municipio       Municipio             @relation(fields: [municipioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  autorId         String                @map("autor_id") @db.Uuid
+  autor           Usuario               @relation(fields: [autorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  categoriaId     String                @map("categoria_id") @db.Uuid
+  categoria       Categoria             @relation(fields: [categoriaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  titulo          String
+  descricao       String
+  visibilidade    VisibilidadeDemanda   @default(PENDENTE_MODERACAO)
+  encaminhamento  EncaminhamentoDemanda @default(NAO_ENCAMINHADA)
+  atendimento     AtendimentoDemanda   @default(ABERTA)
+  versao          Int                   @default(1)
+  chaveRegistro   String                @map("chave_registro") @db.Uuid
+  hashRegistro    String                @map("hash_registro") @db.Char(64)
+  criadaEm        DateTime              @default(now()) @map("criada_em") @db.Timestamptz(3)
+
+  @@unique([municipioId, codigoPublico])
+  @@unique([municipioId, autorId, chaveRegistro])
+  @@index([municipioId, visibilidade, criadaEm, id])
+  @@map("demandas")
+  @@schema("citizen")
+}

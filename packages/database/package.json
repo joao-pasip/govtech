@@ -1,0 +1,27 @@
+{
+  "name": "@demandas/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./municipios-publicos": {
+      "types": "./src/contrato-municipios-publicos.d.ts",
+      "default": "./src/municipios-publicos.ts"
+    }
+  },
+  "scripts": {
+    "build": "prisma generate",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "validate": "prisma validate",
+    "migrate": "prisma migrate deploy",
+    "seed": "node src/seed.ts",
+    "test:integration": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.3.0",
+    "@prisma/client": "7.3.0"
+  },
+  "devDependencies": {
+    "prisma": "7.3.0"
+  }
+}

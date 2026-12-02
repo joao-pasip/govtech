@@ -1,0 +1,40 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #172b32;
+  background: #f6f8fa;
+  line-height: 1.55;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: #14634f; }
+a:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid #1d5d9c; outline-offset: 3px; }
+.conteiner { width: min(100% - 2rem, 76rem); margin-inline: auto; }
+.cabecalho { background: #123b32; color: white; }
+.topo { min-height: 4.5rem; padding-block: .8rem; display: flex; flex-wrap: wrap; gap: .45rem 1.25rem; align-items: center; justify-content: space-between; }
+.topo span { color: #c3e8dc; }
+.estrutura { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: clamp(1rem, 4vw, 3rem); padding-block: 2rem; }
+aside { background: white; border: 1px solid #d9e2e7; border-radius: .75rem; padding: 1rem; align-self: start; }
+label { display: block; font-weight: 650; margin-bottom: .4rem; }
+select, button { width: 100%; min-height: 2.75rem; border-radius: .4rem; font: inherit; }
+select { background: white; color: inherit; border: 1px solid #778b93; padding-inline: .45rem; }
+button { margin-top: .65rem; background: #14634f; color: white; border: 0; cursor: pointer; }
+button:hover { background: #123b32; }
+nav { display: grid; gap: .35rem; border-top: 1px solid #d9e2e7; margin-top: 1.1rem; padding-top: .8rem; }
+nav a { padding: .55rem .65rem; border-radius: .4rem; text-underline-offset: .2em; }
+nav a[aria-current] { background: #e6f3ee; color: #123b32; font-weight: 700; }
+.titulo { border-bottom: 1px solid #d9e2e7; padding-bottom: .9rem; }
+.titulo p { margin: 0; color: #14634f; font-weight: 700; }
+h1 { margin: .35rem 0 0; font-size: clamp(1.8rem, 4vw, 2.65rem); line-height: 1.15; letter-spacing: -.035em; }
+h2 { margin: 0; font-size: 1.2rem; }
+.aviso { color: #52616c; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+.cartao { padding: 1.25rem; border: 1px solid #d9e2e7; border-radius: .75rem; background: white; }
+.cartao p { margin: .5rem 0 0; color: #52616c; }
+.cartao .estado { margin-top: 1rem; padding-top: .65rem; border-top: 1px solid #d9e2e7; font-weight: 650; }
+.pular { position: fixed; top: .75rem; left: .75rem; padding: .65rem 1rem; background: white; transform: translateY(-200%); }
+.pular:focus { transform: translateY(0); }
+.tela-administrativa { padding-block: clamp(1rem, 4vw, 3rem); }
+.dados-municipais { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
+.dados-municipais dt { font-weight: 650; }
+.dados-municipais dd { margin: .25rem 0 0; color: #52616c; }
+@media (max-width: 44rem) { .estrutura { grid-template-columns: 1fr; padding-block: 1rem; } }

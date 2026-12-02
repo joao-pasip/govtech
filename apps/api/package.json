@@ -1,0 +1,16 @@
+{
+  "name": "@demandas/api",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@demandas/database": "0.1.0"
+  },
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit && tsc -p preview",
+    "start": "node dist/main.js",
+    "preview": "node preview/servidor.ts",
+    "preview:postgres": "node preview/postgresql.ts"
+  }
+}

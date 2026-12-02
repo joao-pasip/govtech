@@ -1,0 +1,173 @@
+openapi: 3.1.0
+info:
+  title: Demandas Populares API
+  version: 0.1.0
+paths:
+  /v1/health:
+    get:
+      summary: Verificar se a API está respondendo
+      responses:
+        '200':
+          description: API disponível
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: ok }
+  /v1/municipios:
+    get:
+      summary: Listar municípios ativos em ordem de UF e slug
+      parameters:
+        - { in: query, name: uf, schema: { type: string, pattern: '^[A-Za-z]{2}$' } }
+        - { in: query, name: pagina, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { in: query, name: limite, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página do cadastro
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [itens, pagina, limite, temProxima]
+                properties:
+                  itens:
+                    type: array
+                    items: { $ref: '#/components/schemas/Municipio' }
+                  pagina: { type: integer }
+                  limite: { type: integer }
+                  temProxima: { type: boolean }
+        '400': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+  /v1/municipios/{uf}/{slug}:
+    get:
+      summary: Consultar um município ativo
+      parameters:
+        - { in: path, name: uf, required: true, schema: { type: string, pattern: '^[A-Za-z]{2}$' } }
+        - { in: path, name: slug, required: true, schema: { type: string, maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' } }
+      responses:
+        '200':
+          description: Dados públicos do município
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Municipio' }
+        '400': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+  /v1/municipios/{municipioId}/demandas:
+    get:
+      summary: Listar demandas publicadas de um município ativo
+      parameters:
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: categoria, schema: { type: string, maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' } }
+        - { in: query, name: pagina, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { in: query, name: limite, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página de demandas publicadas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [itens, pagina, limite, temProxima]
+                properties:
+                  itens:
+                    type: array
+                    items: { $ref: '#/components/schemas/DemandaPublica' }
+                  pagina: { type: integer }
+                  limite: { type: integer }
+                  temProxima: { type: boolean }
+        '400': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+  /v1/municipios/{municipioId}/demandas/{codigoPublico}:
+    get:
+      summary: Consultar uma demanda publicada de um município ativo
+      parameters:
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: codigoPublico, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Dados públicos da demanda
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DemandaPublica' }
+        '400': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+  /v1/municipios/{municipioId}/analytics/demandas-publicadas:
+    get:
+      summary: Contar os relatos atualmente visíveis no catálogo municipal
+      parameters:
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: inicio, description: Data inicial inclusiva. Informe junto com fim., schema: { type: string, format: date } }
+        - { in: query, name: fim, description: Data final inclusiva. Intervalo máximo de 366 dias., schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Retrato do catálogo público no instante de apuração
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, porCategoria, apuradoEm, versao]
+                properties:
+                  total: { type: integer, minimum: 0 }
+                  porCategoria:
+                    type: array
+                    items:
+                      type: object
+                      required: [slug, nome, total]
+                      properties:
+                        slug: { type: string }
+                        nome: { type: string }
+                        total: { type: integer, minimum: 1 }
+                  apuradoEm: { type: string, format: date-time }
+                  versao: { const: 1 }
+                  periodo:
+                    type: object
+                    required: [inicio, fim, fuso]
+                    properties:
+                      inicio: { type: string, format: date }
+                      fim: { type: string, format: date }
+                      fuso: { type: string }
+        '400': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+components:
+  schemas:
+    DemandaPublica:
+      type: object
+      required: [codigoPublico, titulo, criadaEm, categoria]
+      properties:
+        codigoPublico: { type: string, format: uuid }
+        titulo: { type: string }
+        criadaEm: { type: string, format: date-time }
+        categoria:
+          type: object
+          required: [slug, nome]
+          properties:
+            slug: { type: string }
+            nome: { type: string }
+    Municipio:
+      type: object
+      required: [id, codigoIbge, nome, uf, slug, fuso]
+      properties:
+        id: { type: string, format: uuid }
+        codigoIbge: { type: string, pattern: '^[0-9]{7}$' }
+        nome: { type: string }
+        uf: { type: string, pattern: '^[A-Z]{2}$' }
+        slug: { type: string }
+        fuso: { type: string }
+  responses:
+    Erro:
+      description: Falha ao processar a solicitação
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, message, requestId]
+            properties:
+              code: { type: string }
+              message: { type: string }
+              requestId: { type: string, format: uuid }

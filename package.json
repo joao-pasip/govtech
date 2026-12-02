@@ -1,0 +1,26 @@
+{
+  "name": "demandas-populares",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.11.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "lint": "eslint apps packages",
+    "typecheck": "tsc -p packages/permissions && pnpm -r typecheck",
+    "test": "node --test apps/api/src/server.test.ts packages/permissions/analytics-institucional.test.ts packages/database/src/token-sessao.test.ts packages/database/src/validar-registro-demanda.test.ts",
+    "build": "pnpm -r build"
+  },
+  "devDependencies": {
+    "@types/node": "22.16.5",
+    "eslint": "9.39.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.64.0"
+  }
+}
