@@ -134,7 +134,420 @@ paths:
         '400': { $ref: '#/components/responses/Erro' }
         '404': { $ref: '#/components/responses/Erro' }
         '503': { $ref: '#/components/responses/Erro' }
+  /v1/admin/municipios/{municipioId}/demandas/{codigoPublico}/moderacao/{decisao}:
+    post:
+      summary: Registrar decisão de moderação administrativa
+      description: Disponível com origem administrativa configurada. Exige sessão com MFA recente e concessão municipal vigente.
+      security:
+        - sessaoAdmin: []
+      parameters:
+        - { in: header, name: Origin, required: true, schema: { type: string, format: uri } }
+        - { in: header, name: If-Match, required: true, description: Versão do relato entre aspas duplas., schema: { type: string, example: '"1"' } }
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: codigoPublico, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: decisao, required: true, schema: { type: string, enum: [publicar, rejeitar] } }
+      responses:
+        '200':
+          description: Decisão registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [visibilidade]
+                properties:
+                  visibilidade: { type: string, enum: [PUBLICADA, REJEITADA] }
+        '400': { $ref: '#/components/responses/Erro' }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '412': { $ref: '#/components/responses/Erro' }
+        '428': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+  /v1/admin/sessao:
+    get:
+      summary: Consultar a validade da sessão administrativa
+      security:
+        - sessaoAdmin: []
+      responses:
+        '200':
+          description: Validade da sessão e indicação de MFA recente
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expiraEm, mfaRecente, municipiosModeracao]
+                properties:
+                  expiraEm: { type: string, format: date-time }
+                  mfaRecente: { type: boolean }
+                  municipiosModeracao:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, nome, uf]
+                      properties:
+                        id: { type: string, format: uuid }
+                        nome: { type: string }
+                        uf: { type: string }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+    delete:
+      summary: Revogar a sessão administrativa e limpar o cookie
+      parameters:
+        - { in: header, name: Origin, required: true, schema: { type: string, format: uri } }
+      responses:
+        '204':
+          description: Sessão encerrada ou já ausente
+        '403': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+  /v1/admin/municipios/{municipioId}/moderacao:
+    get:
+      summary: Consultar relatos pendentes para revisão
+      security:
+        - sessaoAdmin: []
+      parameters:
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: pagina, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { in: query, name: limite, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página privada da fila municipal
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [itens, pagina, limite, temProxima]
+                properties:
+                  itens:
+                    type: array
+                    items:
+                      type: object
+                      required: [codigoPublico, titulo, descricao, criadaEm, versao, categoria]
+                      properties:
+                        codigoPublico: { type: string, format: uuid }
+                        titulo: { type: string }
+                        descricao: { type: string }
+                        criadaEm: { type: string, format: date-time }
+                        versao: { type: integer, minimum: 1 }
+                        categoria:
+                          type: object
+                          required: [nome]
+                          properties:
+                            nome: { type: string }
+                  pagina: { type: integer }
+                  limite: { type: integer }
+                  temProxima: { type: boolean }
+        '400': { $ref: '#/components/responses/Erro' }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+  /v1/admin/municipios/{municipioId}/moderacao/comentarios:
+    get:
+      summary: Consultar comentários pendentes de revisão no município
+      security:
+        - sessaoAdmin: []
+      parameters:
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: pagina, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { in: query, name: limite, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página privada de comentários pendentes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [itens, pagina, limite, temProxima]
+                properties:
+                  itens:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, texto, criadoEm, demanda]
+                      properties:
+                        id: { type: string, format: uuid }
+                        texto: { type: string }
+                        criadoEm: { type: string, format: date-time }
+                        demanda:
+                          type: object
+                          required: [codigoPublico, titulo]
+                          properties:
+                            codigoPublico: { type: string, format: uuid }
+                            titulo: { type: string }
+                  pagina: { type: integer }
+                  limite: { type: integer }
+                  temProxima: { type: boolean }
+        '400': { $ref: '#/components/responses/Erro' }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+  /v1/admin/municipios/{municipioId}/comentarios/{comentarioId}/moderacao/{decisao}:
+    post:
+      summary: Publicar ou rejeitar comentário pendente
+      description: Requer a origem administrativa configurada, MFA recente e concessão municipal de moderação.
+      security:
+        - sessaoAdmin: []
+      parameters:
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: comentarioId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: decisao, required: true, schema: { type: string, enum: [publicar, rejeitar] } }
+      responses:
+        '200':
+          description: Decisão de moderação registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [visibilidade]
+                properties:
+                  visibilidade: { type: string, enum: [PUBLICADO, REJEITADO] }
+        '400': { $ref: '#/components/responses/Erro' }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+  /v1/cidadao/sessao:
+    get:
+      summary: Consultar a expiração da sessão de cidadão
+      security: [{ sessaoCidadao: [] }]
+      responses:
+        '200':
+          description: Sessão ativa
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expiraEm]
+                properties:
+                  expiraEm: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+    delete:
+      summary: Revogar a sessão de cidadão e expirar o cookie
+      security: [{ sessaoCidadao: [] }, {}]
+      responses:
+        '204': { description: Sessão encerrada ou já ausente. }
+        '403': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
+  /v1/municipios/{municipioId}/meus-relatos:
+    get:
+      summary: Listar os relatos da sessão no município
+      security: [{ sessaoCidadao: [] }]
+      parameters:
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: pagina, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { in: query, name: limite, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200': { description: Página privada com relatos do autor e contagem de avisos não lidos. }
+        '400': { $ref: '#/components/responses/Erro' }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+  /v1/municipios/{municipioId}/meus-relatos/{codigoPublico}:
+    parameters: &relatoDaConta
+      - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: codigoPublico, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Consultar o histórico e os avisos do autor
+      security: [{ sessaoCidadao: [] }]
+      responses:
+        '200': { description: Acompanhamento privado do relato e avisos de moderação. }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+  /v1/municipios/{municipioId}/meus-relatos/{codigoPublico}/ler:
+    parameters: *relatoDaConta
+    post:
+      summary: Marcar os avisos do relato como lidos pela sessão
+      security: [{ sessaoCidadao: [] }]
+      responses:
+        '204': { description: Operação idempotente restrita aos avisos da conta. }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+  /v1/municipios/{municipioId}/demandas/{codigoPublico}/denuncias:
+    parameters:
+      - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: codigoPublico, required: true, schema: { type: string, format: uuid } }
+    post: &enviarDenuncia
+      summary: Denunciar conteúdo publicado
+      security: [{ sessaoCidadao: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              additionalProperties: false
+              properties:
+                motivo: { type: string, enum: [DADOS_PESSOAIS, ABUSO, SPAM, FORA_DO_ESCOPO] }
+      responses:
+        '200': &denunciaRecebida
+          description: Recebimento confirmado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recebido]
+                properties:
+                  recebido: { type: boolean, enum: [true] }
+        '201': *denunciaRecebida
+        '400': { $ref: '#/components/responses/Erro' }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+  /v1/municipios/{municipioId}/demandas/{codigoPublico}/comentarios/{comentarioId}/denuncias:
+    parameters:
+      - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: codigoPublico, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: comentarioId, required: true, schema: { type: string, format: uuid } }
+    post: *enviarDenuncia
+  /v1/admin/municipios/{municipioId}/moderacao/denuncias:
+    get:
+      summary: Consultar a fila municipal de denúncias
+      security: [{ sessaoAdmin: [] }]
+      parameters:
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: pagina, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { in: query, name: limite, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200': { description: Página privada com motivo e conteúdo denunciado. A identidade do denunciante é omitida. }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+  /v1/admin/municipios/{municipioId}/denuncias/{denunciaId}/{decisao}:
+    post:
+      summary: Registrar a decisão de uma denúncia pendente
+      security: [{ sessaoAdmin: [] }]
+      parameters:
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: denunciaId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: decisao, required: true, schema: { type: string, enum: [procedente, arquivar] } }
+      responses:
+        '200':
+          description: Decisão registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [estado]
+                properties:
+                  estado: { type: string, enum: [PROCEDENTE, ARQUIVADA] }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+  /v1/municipios/{municipioId}/demandas/{codigoPublico}/apoio:
+    parameters:
+      - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: codigoPublico, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Consultar o apoio da sessão
+      security: [{ sessaoCidadao: [] }]
+      responses:
+        '200': &apoioDaSessao
+          description: Estado do apoio após a operação
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ativo, totalApoios]
+                properties:
+                  ativo: { type: boolean }
+                  totalApoios: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+    put:
+      summary: Apoiar uma demanda de forma idempotente
+      security: [{ sessaoCidadao: [] }]
+      responses:
+        '200': *apoioDaSessao
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+    delete:
+      summary: Retirar apoio de forma idempotente
+      security: [{ sessaoCidadao: [] }]
+      responses:
+        '200': *apoioDaSessao
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+  /v1/municipios/{municipioId}/demandas/{codigoPublico}/comentarios:
+    post:
+      summary: Enviar comentário para moderação
+      security: [{ sessaoCidadao: [] }]
+      parameters:
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: codigoPublico, required: true, schema: { type: string, format: uuid } }
+        - { in: header, name: Idempotency-Key, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [texto]
+              properties:
+                texto: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        '200': &comentarioRecebido
+          description: Recebimento confirmado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recebido]
+                properties:
+                  recebido: { type: boolean, enum: [true] }
+        '201': *comentarioRecebido
+        '400': { $ref: '#/components/responses/Erro' }
+        '401': { $ref: '#/components/responses/Erro' }
+        '403': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '409': { $ref: '#/components/responses/Erro' }
+    get:
+      summary: Listar comentários publicados de uma demanda pública
+      parameters:
+        - { in: path, name: municipioId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: codigoPublico, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: pagina, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { in: query, name: limite, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página de comentários publicados
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [itens, pagina, limite, temProxima]
+                properties:
+                  itens:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, texto, criadoEm]
+                      properties:
+                        id: { type: string, format: uuid }
+                        texto: { type: string }
+                        criadoEm: { type: string, format: date-time }
+                  pagina: { type: integer }
+                  limite: { type: integer }
+                  temProxima: { type: boolean }
+        '400': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '503': { $ref: '#/components/responses/Erro' }
 components:
+  securitySchemes:
+    sessaoCidadao:
+      type: apiKey
+      in: cookie
+      name: __Host-demandas-sessao
+    sessaoAdmin:
+      type: apiKey
+      in: cookie
+      name: __Host-demandas-sessao
   schemas:
     DemandaPublica:
       type: object
@@ -143,6 +556,20 @@ components:
         codigoPublico: { type: string, format: uuid }
         titulo: { type: string }
         criadaEm: { type: string, format: date-time }
+        totalApoios:
+          type: integer
+          minimum: 0
+          description: Total exibido na consulta de detalhe.
+        historicoPublico:
+          type: array
+          maxItems: 50
+          description: Eventos publicáveis que acompanham a consulta de detalhe.
+          items:
+            type: object
+            required: [tipo, ocorridoEm]
+            properties:
+              tipo: { type: string, enum: [PUBLICADA] }
+              ocorridoEm: { type: string, format: date-time }
         categoria:
           type: object
           required: [slug, nome]

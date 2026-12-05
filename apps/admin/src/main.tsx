@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { municipiosPiloto } from '../../../packages/config/municipios-piloto';
 import '../../../packages/ui/painel.css';
+import { SessaoAdministrativa } from './sessao-administrativa';
 
 const parametros = new URLSearchParams(window.location.search);
 const municipio = municipiosPiloto.find(({ slug }) => slug === parametros.get('municipio'));
@@ -21,6 +22,7 @@ function Administracao() {
           <h1>{municipio ? municipio.nome : 'Municípios'}</h1>
         </div>
         <p className="aviso">Catálogo local de prévia. O cadastro e a ativação serão habilitados com acesso administrativo verificado.</p>
+        <SessaoAdministrativa />
         {municipio ? (
           <section className="cartao" aria-labelledby="dados-territoriais">
             <h2 id="dados-territoriais">Dados territoriais</h2>
@@ -32,6 +34,7 @@ function Administracao() {
               <div><dt>Identificador na URL</dt><dd>{municipio.slug}</dd></div>
             </dl>
             <a href="?">Voltar aos municípios</a>
+            <p><a href={`http://127.0.0.1:3000/${municipio.uf.toLowerCase()}/${municipio.slug}/moderacao`}>Abrir fila de moderação da demonstração</a></p>
           </section>
         ) : (
           <section className="grade" aria-label="Municípios piloto">

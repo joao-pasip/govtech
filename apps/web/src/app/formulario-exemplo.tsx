@@ -36,6 +36,7 @@ export function FormularioExemplo({ enviar, categoriaInicial, rotaDemandas }: Pr
       )}
       {resultado.erro && <p className="estado" role="alert">{resultado.erro}</p>}
       {!resultado.codigo && <Link className="cartao-link" href={`${rotaDemandas}/acompanhar`}>Consultar exemplo já enviado</Link>}
+      <Link className="cartao-link" href={`${rotaDemandas}/meus-relatos`}>Meus relatos de exemplo</Link>
     </section>
   );
 }

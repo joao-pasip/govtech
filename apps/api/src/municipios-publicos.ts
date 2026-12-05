@@ -20,7 +20,7 @@ export function validarFiltroDemandas(query: URLSearchParams) {
   return paginacao && { categoria: categoria ?? undefined, ...paginacao };
 }
 
-function validarPaginacao(query: URLSearchParams) {
+export function validarPaginacao(query: URLSearchParams) {
   const pagina = query.get('pagina') ?? '1';
   const limite = query.get('limite') ?? '20';
   if (!/^[1-9][0-9]{0,3}$/.test(pagina) || Number(pagina) > 1000) return null;

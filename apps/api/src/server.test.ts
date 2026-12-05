@@ -1,7 +1,60 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { criarServidor } from './server.ts';
+import { criarLoginHttp, type ProvedorLogin } from './login-http.ts';
+
+test('login vincula o retorno ao navegador, consome a transação e exige MFA no Admin', async (t) => {
+  const provedor: ProvedorLogin = {
+    iniciar({ state, nonce, desafio, callback }) {
+      const url = new URL('https://identidade.example.test/autorizar');
+      url.search = new URLSearchParams({ state, nonce, code_challenge: desafio, redirect_uri: callback.href }).toString();
+      return url;
+    },
+    async verificar(retorno, tentativa) {
+      const esperado = desafios.get(tentativa.state);
+      assert.ok(esperado);
+      assert.equal(retorno.origin, tentativa.callback.origin);
+      assert.equal(tentativa.nonce, esperado.get('nonce'));
+      assert.equal(createHash('sha256').update(tentativa.verificador).digest('base64url'), esperado.get('code_challenge'));
+      return { provedor: 'https://identidade.example.test', subject: 'conta-sintetica' };
+    },
+  };
+  const desafios = new Map<string, URLSearchParams>();
+  let emissoes = 0;
+  const configuracao = {
+    origem: 'https://portal.example.test', destino: '/', provedor,
+    async emitir() {
+      emissoes += 1;
+      return { token: 'a'.repeat(43), expiraEm: new Date(Date.now() + 60_000) };
+    },
+  };
+  const servidor = criarServidor(undefined, undefined, undefined, undefined, undefined, undefined,
+    criarLoginHttp({ cidadao: configuracao, admin: { ...configuracao, origem: 'https://admin.example.test' } }),
+  ).listen(0, '127.0.0.1');
+  t.after(() => new Promise<void>((resolve, reject) => servidor.close((erro) => erro ? reject(erro) : resolve())));
+  await once(servidor, 'listening');
+  const endereco = servidor.address();
+  assert.ok(endereco && typeof endereco !== 'string');
+  for (const fluxo of ['cidadao', 'admin']) {
+    const base = `http://127.0.0.1:${endereco.port}/v1/${fluxo}/login`;
+    const inicio = await fetch(base, { redirect: 'manual' });
+    assert.equal(inicio.status, 303);
+    const url = new URL(inicio.headers.get('location') ?? '');
+    const state = url.searchParams.get('state');
+    assert.ok(state);
+    desafios.set(state, url.searchParams);
+    const cookie = inicio.headers.get('set-cookie')?.split(';')[0] ?? '';
+    const callback = `${base}/callback?state=${state}&code=exemplo`;
+    assert.equal((await fetch(callback)).status, 400);
+    const retorno = await fetch(callback, { headers: { cookie }, redirect: 'manual' });
+    assert.equal(retorno.status, fluxo === 'cidadao' ? 303 : 403);
+    assert.equal(retorno.headers.getSetCookie().some((valor) => valor.startsWith('__Host-demandas-sessao=')), fluxo === 'cidadao');
+    assert.equal((await fetch(callback, { headers: { cookie }, redirect: 'manual' })).status, 400);
+  }
+  assert.equal(emissoes, 1);
+});
 
 test('API responde ao health e recusa rotas e métodos desconhecidos', async (t) => {
   const servidor = criarServidor().listen(0, '127.0.0.1');
@@ -30,6 +83,53 @@ test('API responde ao health e recusa rotas e métodos desconhecidos', async (t)
   assert.equal(mutacao.status, 405);
   assert.equal(mutacao.headers.get('allow'), 'GET');
   await mutacao.json();
+});
+
+test('moderação administrativa exige origem autorizada e cookie de sessão único', async (t) => {
+  const origem = 'https://admin.example.test';
+  let decisoes = 0;
+  const servidor = criarServidor(undefined, undefined, undefined, undefined, {
+    origem,
+    async decidir({ token, decisao, versaoEsperada }) {
+      decisoes += 1;
+      assert.equal(token, 'a'.repeat(43));
+      assert.equal(versaoEsperada, 1);
+      return decisao;
+    },
+  }).listen(0, '127.0.0.1');
+  t.after(() => new Promise<void>((resolve, reject) => {
+    servidor.close((erro) => erro ? reject(erro) : resolve());
+  }));
+  await once(servidor, 'listening');
+  const endereco = servidor.address();
+  assert.ok(endereco && typeof endereco !== 'string');
+  const base = `http://127.0.0.1:${endereco.port}`;
+  const rota = '/v1/admin/municipios/01234567-89ab-4def-8123-456789abcdef/demandas/01234567-89ab-4def-8123-456789abcdee/moderacao/publicar';
+  const cookie = `__Host-demandas-sessao=${'a'.repeat(43)}`;
+  const post = (headers: HeadersInit) => fetch(base + rota, { method: 'POST', headers });
+  for (const [headers, status] of [
+    [{ cookie }, 403],
+    [{ origin: 'https://outro.example.test', cookie }, 403],
+    [{ origin: origem }, 401],
+    [{ origin: origem, cookie: `${cookie}; ${cookie}` }, 401],
+  ] as const) {
+    const resposta = await post(headers);
+    assert.equal(resposta.status, status);
+    await resposta.json();
+  }
+  assert.equal(decisoes, 0);
+  const semVersao = await post({ origin: origem, cookie });
+  assert.equal(semVersao.status, 428);
+  await semVersao.json();
+  const curinga = await post({ origin: origem, cookie, 'if-match': '*' });
+  assert.equal(curinga.status, 400);
+  await curinga.json();
+  assert.equal(decisoes, 0);
+  const resposta = await post({ origin: origem, cookie, 'if-match': '"1"' });
+  assert.equal(resposta.status, 200);
+  assert.equal(resposta.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await resposta.json(), { visibilidade: 'PUBLICADA' });
+  assert.equal(decisoes, 1);
 });
 
 test('cadastro valida filtros, pagina a lista e resolve detalhe por UF e slug', async (t) => {

@@ -29,6 +29,7 @@ PK padrão `id` UUID salvo indicação. `M` indica `municipio_id` obrigatório e
 | auth.vinculos_usuarios | M, usuario_id, instituicao_id?, orgao_id?, papel_id, status, validade | escopo coerente e vínculo ativo único por combinação |
 | auth.vinculos_analytics_institucionais | M, usuario_id, instituicao_id?, orgao_id?, papel, verificado_em, expira_em, revogado_em | implementação inicial para analytics agregado, FKs compostas e unicidade por escopo enquanto não revogado |
 | auth.grants_globais | usuario_id, papel_id, status, validade | grants globais explícitos, separados dos vínculos |
+| auth.concessoes_moderacao_municipais | M, usuario_id, concedida_em, expira_em, revogada_em | concessão explícita de revisão por município; uma concessão não revogada por escopo |
 | auth.convites | M, escopo, papel, destinatário, token_hash, expiração, emissor | token único, uso único |
 | auth.verificacoes_institucionais | M, instituicao_id, evidência privada, revisor, status, datas | histórico, sem documento no DTO público |
 | citizen.demandas | M, autor_id, categoria_id, localidade_id?, orgao_id?, titulo, descricao, codigo_publico, visibilidade, encaminhamento, atendimento, versao | M+codigo_publico; status em três eixos |
@@ -37,7 +38,7 @@ PK padrão `id` UUID salvo indicação. `M` indica `municipio_id` obrigatório e
 | citizen.comentarios | M, demanda_id? ou materia_id?, autor_id, texto, status, pai_id? | exatamente um alvo; pai no mesmo alvo |
 | citizen.anexos | M, object_key, autor_id, MIME, tamanho, hash, visibilidade, scan_status | object_key único; ligação por tabela de associação |
 | citizen.demanda_anexos / comentario_anexos | M, recurso_id, anexo_id | FKs compostas; acesso deriva do recurso |
-| citizen.denuncias_conteudo | M, denunciante_id, alvo tipado, motivo, status | alvo validado; dados privados |
+| citizen.denuncias_conteudo | M, demanda_id, comentario_id opcional, denunciante_id, motivo, estado | chaves compostas restringem o alvo ao município e à demanda. Índice único parcial mantém uma denúncia pendente por denunciante e alvo |
 | citizen.decisoes_moderacao | M, alvo tipado, revisor_id, decisão, motivo, data, recurso_id? | append-only; projeção de decisão pública quando cabível |
 | institutional.atribuicoes | M, demanda_id, orgao_id, responsavel_id?, início, fim, motivo | uma atribuição atual por demanda (índice parcial) |
 | institutional.respostas | M, demanda_id, orgao_id, autor_id, corpo, visibilidade, versão, publicado_em | público só após verificações; privadas segregadas |
@@ -58,6 +59,7 @@ PK padrão `id` UUID salvo indicação. `M` indica `municipio_id` obrigatório e
 | automation.contas_sociais | M? (global explícito), canal, external_account_id, secret_ref, status | canal+external_account_id; autorização de escopo |
 | automation.publicacoes_sociais | M, conta_id, materia_versao_id ou conteúdo aprovado, tipo, status, idempotency_key, external_id?, tentativas | chave idempotente única; conta autorizada |
 | automation.notificacoes | M?, usuario_id, tipo, event_id, canal, status, criado_em, lido_em | dedup por evento/destinatário/canal |
+| automation.notificacoes_demanda | M, demanda_id, autor_id, evento_id, resultado, criada_em, lida_em | primeiros avisos internos, um por evento e autor; FKs compostas de município e autoria |
 | automation.execucoes_ia | M, finalidade, modelo, prompt_version, evidências, tokens, custo, status | sem segredos; retenção limitada |
 | audit.eventos | M?, ator_id?, ação, recurso, resultado, motivo, request_id, instante, metadados redigidos | append-only, acesso auditado |
 

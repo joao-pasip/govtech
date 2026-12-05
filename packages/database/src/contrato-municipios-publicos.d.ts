@@ -15,7 +15,12 @@ export type DemandaPublica = {
 export type ConsultaDemandasPublicas = {
   listarDemandas(filtro: { municipioId: string; categoria?: string; pagina: number; limite: number }):
     Promise<{ itens: DemandaPublica[]; temProxima: boolean } | null>;
-  buscarDemanda(municipioId: string, codigoPublico: string): Promise<DemandaPublica | null>;
+  buscarDemanda(municipioId: string, codigoPublico: string): Promise<(DemandaPublica & {
+    totalApoios?: number;
+    historicoPublico?: { tipo: 'PUBLICADA'; ocorridoEm: Date }[];
+  }) | null>;
+  listarComentarios?(dados: { municipioId: string; codigoPublico: string; pagina: number; limite: number }):
+    Promise<{ itens: { id: string; texto: string; criadoEm: Date }[]; temProxima: boolean } | null>;
 };
 
 export type ResumoDemandasPublicadas = {

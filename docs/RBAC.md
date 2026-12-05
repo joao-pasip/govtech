@@ -69,6 +69,10 @@ Papéis adicionais são propostas a validar. Atribuir por menor privilégio. Em 
 
 Instituições jamais recebem `moderation.review`, `editorial.publish` ou alteração de métricas por vínculo institucional. Usuário com outro papel editorial precisa agir em contexto separado, declarar conflito e cumprir revisão independente. Admin comercial não controla moderação. Exportação exige permissão adicional de export e mesmos filtros/grants; acesso a anexos deriva do recurso e finalidade.
 
+A autorização de `moderation.review` exige uma concessão municipal explícita e vigente, conta ativa e verificada e MFA registrado nos últimos 15 minutos na sessão. A checagem e a decisão ocorrem na mesma transação. A escolha de 15 minutos vale para esta operação e deve ser validada com o fluxo de login. A rota administrativa exige `ADMIN_ORIGIN`, valida a origem do POST e aceita a sessão pelo cookie `__Host-demandas-sessao`. A emissão desse cookie após login e MFA e o gerenciamento das concessões permanecem pendentes.
+
+A fila administrativa usa a mesma verificação de sessão, MFA e concessão municipal antes de retornar relatos pendentes. A consulta usa paginação e `Cache-Control: no-store`. O estado da sessão apresenta somente os municípios com concessão vigente enquanto o MFA estiver recente.
+
 ## 4. Implementação de autorização
 
 Guard autentica, resolve contexto municipal, valida vínculo ativo e verificado; policy service recebe ator, ação, recurso carregado e contexto. O repository sempre restringe por M e, quando privado, por órgão/autor/atribuição. Identificador do recurso não é segredo. Se usuário trocar o contexto de painel, renovar seleção e invalidar dados/cache de escopo anterior. Frontend oculta ações proibidas para UX, não como segurança.

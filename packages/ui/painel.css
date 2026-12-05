@@ -34,6 +34,17 @@ h2 { margin: 0; font-size: 1.2rem; }
 .pular { position: fixed; top: .75rem; left: .75rem; padding: .65rem 1rem; background: white; transform: translateY(-200%); }
 .pular:focus { transform: translateY(0); }
 .tela-administrativa { padding-block: clamp(1rem, 4vw, 3rem); }
+.acesso-admin { margin-bottom: 1rem; }
+.sair-admin { width: auto; padding-inline: .85rem; }
+.fila-moderacao { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #d9e2e7; }
+.fila-moderacao select { max-width: 23rem; }
+.relato-moderacao { margin-top: .75rem; padding: .7rem; border: 1px solid #d9e2e7; border-radius: .4rem; }
+.relato-moderacao summary { cursor: pointer; font-weight: 650; }
+.relato-moderacao .texto-relato { white-space: pre-wrap; overflow-wrap: anywhere; }
+.decisao-moderacao { max-width: 23rem; margin-top: .85rem; }
+.decisao-moderacao button:disabled { opacity: .65; cursor: wait; }
+.paginacao-moderacao { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: .75rem; }
+.paginacao-moderacao button { width: auto; margin: 0; padding-inline: .75rem; }
 .dados-municipais { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
 .dados-municipais dt { font-weight: 650; }
 .dados-municipais dd { margin: .25rem 0 0; color: #52616c; }

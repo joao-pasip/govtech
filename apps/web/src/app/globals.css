@@ -41,7 +41,12 @@ h2 { margin: 0 0 .5rem; font-size: 1.3rem; line-height: 1.25; letter-spacing: -.
 .cartao h3 { margin: 0; font-size: 1.1rem; }
 .lista-demandas { margin: .8rem 0 0; padding: 0; list-style: none; }
 .lista-demandas li { padding-block: .9rem; border-top: 1px solid var(--borda); }
+.aviso-nao-lido { color: var(--primaria); font-weight: 650; }
 .codigo-demanda { overflow-wrap: anywhere; }
+.historico-demanda { margin-block: 1rem 0; padding-inline-start: 1.4rem; }
+.historico-demanda li { padding-block: .6rem; }
+.historico-demanda li + li { border-top: 1px solid var(--borda); }
+.historico-demanda time { display: block; color: var(--secundaria); }
 .cartao .total-indicador { margin-top: 1rem; color: var(--profunda); }
 .total-indicador strong { margin-right: .25rem; font-size: clamp(1.8rem, 4vw, 2.5rem); font-variant-numeric: tabular-nums; }
 .filtro-indicador { margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
@@ -72,3 +77,19 @@ h2 { margin: 0 0 .5rem; font-size: 1.3rem; line-height: 1.25; letter-spacing: -.
 .cobertura dt { font-weight: 650; }
 .cobertura dd { margin: .2rem 0 0; color: var(--secundaria); }
 .rodape { border-top: 1px solid var(--borda); color: var(--secundaria); padding-block: 1rem; }
+.formulario-comentario {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-start: 1rem;
+}
+
+.formulario-comentario textarea {
+  padding: 0.75rem;
+  resize: vertical;
+  font: inherit;
+  color: inherit;
+}
+
+.formulario-comentario button {
+  justify-self: start;
+}

@@ -16,11 +16,23 @@ Versão 0.1.0 | 2026-12-01 | Proposta. Escopo: [PRD](PRD.md) §§3–7, 10–11;
 
 **RN-DEM-02** Nasce `PENDENTE_MODERACAO / NAO_ENCAMINHADA / ABERTA`. Moderação pode publicar, restringir, rejeitar ou arquivar, registrando motivo e recurso. Conteúdo com dados de saúde, menores, endereços residenciais, risco ou acusações pessoais não é publicação automática. Orientar canal apropriado; não oferecer emergência ou canal sigiloso oficial sem capacidade. Evitar coletar dados desnecessários.
 
-O registro textual inicial verifica sessão, município ativo e categoria ativa. A chave de registro pertence ao autor e ao município. Repetir o mesmo conteúdo recupera o identificador da plataforma e reutilizar a chave com conteúdo diferente gera conflito. O evento de abertura é persistido na mesma transação e carrega somente os identificadores do envelope. O endpoint de envio, os anexos e a moderação seguem pendentes.
+O registro textual inicial verifica sessão, município ativo e categoria ativa. A chave de registro pertence ao autor e ao município. Repetir o mesmo conteúdo recupera o identificador da plataforma e reutilizar a chave com conteúdo diferente gera conflito. O evento de abertura é persistido na mesma transação e carrega somente os identificadores do envelope. O envio de relatos reais, os anexos e o acesso de moderadores pelo login seguem pendentes.
+
+O acompanhamento do autor consulta a demanda usando sessão, município e identificador da plataforma. O histórico privado do autor expõe o recebimento e as decisões de moderação com data e motivo público. A lista da conta mostra avisos não lidos e o detalhe permite marcá-los como lidos. A prévia usa a mesma projeção para a conta sintética.
+
+O detalhe público exibe data e tipo dos últimos 50 eventos de publicação de uma demanda atualmente publicada em município ativo. Identidade do moderador, identificador da requisição e outros dados da auditoria ficam na trilha privada.
 
 **RN-DEM-03** Sugestão de duplicidade por categoria/localidade e similaridade; cidadão pode apoiar demanda existente. Não fundir automaticamente. Moderador vincula duplicata, preserva histórico e motivo; métricas excluem duplicata invalidada segundo catálogo. Alteração do relato após publicação cria versão/correção; instituição nunca edita relato original.
 
 **RN-DEM-04** Apoio único por usuário/demanda, reversível e idempotente. Comentários em demanda ou matéria publicada, com denúncia, moderação e status. Não transferir comentários automaticamente às redes sociais. Contadores incluem somente interações válidas; excluir spam, teste e ações revogadas conforme definição. Não exibir identidade privada.
+
+O apoio exige demanda publicada de município ativo e conta ativa e verificada. A operação define o estado desejado, de modo que repetir apoiar ou desfazer conserva o resultado. O detalhe mostra apenas o total de apoios ativos de contas ativas e verificadas. A escrita pela interface está disponível na demonstração com uma conta sintética isolada.
+
+O comentário inicial aceita até mil caracteres e nasce pendente. A chave de envio é escopada por município, demanda e autor. O evento de criação é gravado sem o texto na mesma transação. O detalhe expõe só comentários publicados, com texto e data, enquanto a demanda e o município estiverem públicos. A demonstração aceita somente o texto sintético predefinido.
+
+O portal encaminha o cookie de sessão à API de participação pelo servidor, usando `CIDADAO_API_URL`. API e portal usam o mesmo `PORTAL_ORIGIN` para as operações de escrita. Visitantes sem sessão podem consultar os comentários publicados e a contagem pública de apoios.
+
+A denúncia de conteúdo recebe um motivo de catálogo. Cada cidadão pode ter uma denúncia pendente por alvo. A fila exige concessão municipal e MFA recente, preserva a identidade do denunciante e apresenta o conteúdo alvo. Procedência e arquivamento encerram a triagem com auditoria. Restrição de conteúdo segue o fluxo de moderação correspondente.
 
 ## 3. Três eixos independentes de estado
 

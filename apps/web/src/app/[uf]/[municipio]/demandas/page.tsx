@@ -6,6 +6,7 @@ import { listarMunicipios, resolverMunicipio, rotaMunicipio } from '../../../cat
 import { formatadorData, listarDemandasPublicas } from '../../../demandas-publicas';
 import { enviarExemplo } from '../../../enviar-exemplo';
 import { FormularioExemplo } from '../../../formulario-exemplo';
+import { participacaoDisponivel } from '../../../api-cidadao';
 
 type Props = {
   params: Promise<{ uf: string; municipio: string }>;
@@ -37,8 +38,9 @@ export default async function Demandas({ params, searchParams }: Props) {
         <p className="contexto">{atual.nome} · {atual.uf.toUpperCase()}</p>
         <h1 id="titulo">Demandas cidadãs</h1>
         <p>Veja as categorias de relatos sobre serviços públicos municipais.</p>
-        <nav className="atalhos" aria-label="Voltar ao município">
+        <nav className="atalhos" aria-label="Demandas">
           <Link href={base}>Início de {atual.nome}</Link>
+          {participacaoDisponivel() && <Link href={`${caminho}/meus-relatos`}>Meus relatos</Link>}
         </nav>
       </section>
 
@@ -100,7 +102,10 @@ export default async function Demandas({ params, searchParams }: Props) {
         </section>
       </section>
       {podeEnviarExemplo && (
-        <FormularioExemplo enviar={enviarExemplo.bind(null, podeEnviarExemplo, randomUUID())} categoriaInicial={selecionada?.slug} rotaDemandas={caminho} />
+        <>
+          <FormularioExemplo enviar={enviarExemplo.bind(null, podeEnviarExemplo, randomUUID())} categoriaInicial={selecionada?.slug} rotaDemandas={caminho} />
+          <Link className="cartao-link" href={`${base}/moderacao`}>Abrir fila de moderação da demonstração</Link>
+        </>
       )}
       <section className="selecao cartao" aria-labelledby="como-funciona">
         <h2 id="como-funciona">Como uma demanda será acompanhada</h2>

@@ -2,6 +2,7 @@ import { criarClienteBanco } from './client.ts';
 import type { PrismaClient } from '../generated/client.ts';
 import type { CadastroMunicipalPublico, ConsultaDemandasPublicas, ConsultaResumoDemandas } from './contrato-municipios-publicos.d.ts';
 import { resumirDemandasPublicadas } from './resumo-demandas-publicadas.ts';
+import { apoioValido } from './apoio-demanda.ts';
 
 const projecao = { id: true, codigoIbge: true, nome: true, uf: true, slug: true, fuso: true } as const;
 const projecaoDemanda = {
@@ -30,7 +31,7 @@ export function criarCadastroMunicipalPublico(banco: Pick<PrismaClient, 'municip
   };
 }
 
-export function criarConsultaDemandasPublicas(banco: Pick<PrismaClient, 'municipio' | 'demanda'>): ConsultaDemandasPublicas {
+export function criarConsultaDemandasPublicas(banco: Pick<PrismaClient, 'municipio' | 'demanda' | '$queryRaw'>): ConsultaDemandasPublicas {
   return {
     async listarDemandas({ municipioId, categoria, pagina, limite }) {
       const municipio = await banco.municipio.findFirst({
@@ -53,11 +54,43 @@ export function criarConsultaDemandasPublicas(banco: Pick<PrismaClient, 'municip
       if (!municipio) return null;
       return { itens: municipio.demandas.slice(0, limite), temProxima: municipio.demandas.length > limite };
     },
-    buscarDemanda(municipioId, codigoPublico) {
-      return banco.demanda.findFirst({
+    async buscarDemanda(municipioId, codigoPublico) {
+      const demanda = await banco.demanda.findFirst({
         where: { municipioId, codigoPublico, visibilidade: 'PUBLICADA', municipio: { status: 'ATIVO' } },
-        select: projecaoDemanda,
+        select: { ...projecaoDemanda, _count: { select: { apoios: { where: apoioValido } } } },
       });
+      if (!demanda) return null;
+      const { _count, ...publicada } = demanda;
+      const historicoPublico = await banco.$queryRaw<{ tipo: 'PUBLICADA'; ocorridoEm: Date }[]>`
+        SELECT 'PUBLICADA' AS tipo, evento.ocorrido_em AS "ocorridoEm"
+        FROM audit.eventos AS evento
+        JOIN citizen.demandas AS demanda ON demanda.municipio_id = evento.municipio_id AND demanda.id = evento.recurso_id
+        JOIN core.municipios AS municipio ON municipio.id = demanda.municipio_id
+        WHERE demanda.municipio_id = ${municipioId}::uuid AND demanda.codigo_publico = ${codigoPublico}::uuid
+          AND demanda.visibilidade = 'PUBLICADA' AND municipio.status = 'ATIVO'
+          AND evento.recurso = 'demanda' AND evento.acao = 'moderation.review' AND evento.resultado = 'PUBLICADA'
+        ORDER BY evento.ocorrido_em DESC, evento.id DESC
+        LIMIT 50
+      `;
+      return { ...publicada, totalApoios: _count.apoios, historicoPublico: historicoPublico.reverse() };
+    },
+    async listarComentarios({ municipioId, codigoPublico, pagina, limite }) {
+      const demanda = await banco.demanda.findFirst({
+        where: { municipioId, codigoPublico, visibilidade: 'PUBLICADA', municipio: { status: 'ATIVO' } },
+        select: {
+          comentarios: {
+            where: {
+              municipioId, visibilidade: 'PUBLICADO',
+              demanda: { visibilidade: 'PUBLICADA', municipio: { status: 'ATIVO' } },
+            },
+            select: { id: true, texto: true, criadoEm: true },
+            orderBy: [{ criadoEm: 'desc' }, { id: 'desc' }],
+            skip: (pagina - 1) * limite,
+            take: limite + 1,
+          },
+        },
+      });
+      return demanda ? { itens: demanda.comentarios.slice(0, limite), temProxima: demanda.comentarios.length > limite } : null;
     },
   };
 }

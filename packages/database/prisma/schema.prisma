@@ -28,6 +28,7 @@ enum StatusUsuario {
 }
 
 model Usuario {
+  denunciasConteudo DenunciaConteudo[]
   id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   emailNormalizado String        @unique @map("email_normalizado")
   nomeExibicao     String        @map("nome_exibicao")
@@ -36,8 +37,11 @@ model Usuario {
   identidades      Identidade[]
   sessoes          Sessao[]
   demandas         Demanda[]
+  apoios           ApoioDemanda[]
+  comentarios      ComentarioDemanda[]
   eventosAuditoria EventoAuditoria[]
   vinculosAnalytics VinculoAnalyticsInstitucional[]
+  concessoesModeracao ConcessaoModeracaoMunicipal[]
 
   @@map("usuarios")
   @@schema("auth")
@@ -64,6 +68,7 @@ model Sessao {
   criadaEm   DateTime  @default(now()) @map("criada_em") @db.Timestamptz(3)
   expiraEm   DateTime  @map("expira_em") @db.Timestamptz(3)
   revogadaEm DateTime? @map("revogada_em") @db.Timestamptz(3)
+  mfaVerificadaEm DateTime? @map("mfa_verificada_em") @db.Timestamptz(3)
 
   @@index([usuarioId])
   @@index([expiraEm])
@@ -87,6 +92,7 @@ model Municipio {
   eventosAuditoria EventoAuditoria[]
   eventosOutbox EventoOutbox[]
   vinculosAnalytics VinculoAnalyticsInstitucional[]
+  concessoesModeracao ConcessaoModeracaoMunicipal[]
 
   @@unique([uf, slug])
   @@map("municipios")
@@ -219,7 +225,9 @@ model EventoOutbox {
   reservaId    String?      @map("reserva_id") @db.Uuid
   correlationId String      @map("correlation_id") @db.Uuid
   ocorridoEm   DateTime     @map("ocorrido_em") @db.Timestamptz(3)
+  notificacoes NotificacaoDemanda[]
 
+  @@unique([municipioId, eventId])
   @@index([status, ocorridoEm, eventId])
   @@map("outbox")
   @@schema("automation")
@@ -233,6 +241,21 @@ enum VisibilidadeDemanda {
 
   @@map("visibilidade_demanda")
   @@schema("citizen")
+}
+
+model ConcessaoModeracaoMunicipal {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  municipioId String    @map("municipio_id") @db.Uuid
+  municipio   Municipio @relation(fields: [municipioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuarioId   String    @map("usuario_id") @db.Uuid
+  usuario     Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  concedidaEm DateTime  @default(now()) @map("concedida_em") @db.Timestamptz(3)
+  expiraEm    DateTime? @map("expira_em") @db.Timestamptz(3)
+  revogadaEm  DateTime? @map("revogada_em") @db.Timestamptz(3)
+
+  @@index([usuarioId, municipioId])
+  @@map("concessoes_moderacao_municipais")
+  @@schema("auth")
 }
 
 enum EncaminhamentoDemanda {
@@ -279,10 +302,118 @@ model Demanda {
   chaveRegistro   String                @map("chave_registro") @db.Uuid
   hashRegistro    String                @map("hash_registro") @db.Char(64)
   criadaEm        DateTime              @default(now()) @map("criada_em") @db.Timestamptz(3)
+  notificacoes    NotificacaoDemanda[]
+  apoios          ApoioDemanda[]
+  comentarios     ComentarioDemanda[]
+  denuncias       DenunciaConteudo[]
 
   @@unique([municipioId, codigoPublico])
+  @@unique([municipioId, id])
+  @@unique([municipioId, id, autorId])
   @@unique([municipioId, autorId, chaveRegistro])
   @@index([municipioId, visibilidade, criadaEm, id])
   @@map("demandas")
   @@schema("citizen")
+}
+
+model ApoioDemanda {
+  municipioId String    @map("municipio_id") @db.Uuid
+  demandaId   String    @map("demanda_id") @db.Uuid
+  usuarioId   String    @map("usuario_id") @db.Uuid
+  ativo       Boolean   @default(true)
+  criadoEm    DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime @default(now()) @map("atualizado_em") @db.Timestamptz(3)
+  demanda     Demanda   @relation(fields: [municipioId, demandaId], references: [municipioId, id], onDelete: Restrict, onUpdate: Restrict)
+  usuario     Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([municipioId, demandaId, usuarioId])
+  @@index([usuarioId])
+  @@map("apoios")
+  @@schema("citizen")
+}
+
+enum VisibilidadeComentario {
+  PENDENTE_MODERACAO
+  PUBLICADO
+  RESTRITO
+  REJEITADO
+
+  @@map("visibilidade_comentario")
+  @@schema("citizen")
+}
+
+model ComentarioDemanda {
+  id          String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  municipioId String                 @map("municipio_id") @db.Uuid
+  demandaId   String                 @map("demanda_id") @db.Uuid
+  autorId     String                 @map("autor_id") @db.Uuid
+  texto       String
+  visibilidade VisibilidadeComentario @default(PENDENTE_MODERACAO)
+  chaveRegistro String               @map("chave_registro") @db.Uuid
+  criadoEm    DateTime               @default(now()) @map("criado_em") @db.Timestamptz(3)
+  demanda     Demanda                @relation(fields: [municipioId, demandaId], references: [municipioId, id], onDelete: Restrict, onUpdate: Restrict)
+  autor       Usuario                @relation(fields: [autorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  denuncias   DenunciaConteudo[]
+
+  @@unique([municipioId, demandaId, id])
+  @@unique([municipioId, demandaId, autorId, chaveRegistro], map: "comentario_demanda_chave_escopada_key")
+  @@index([municipioId, demandaId, visibilidade, criadoEm, id], map: "comentario_demanda_visibilidade_data_idx")
+  @@map("comentarios_demanda")
+  @@schema("citizen")
+}
+
+enum MotivoDenuncia {
+  DADOS_PESSOAIS
+  ABUSO
+  SPAM
+  FORA_DO_ESCOPO
+
+  @@map("motivo_denuncia")
+  @@schema("citizen")
+}
+
+enum EstadoDenuncia {
+  PENDENTE
+  PROCEDENTE
+  ARQUIVADA
+
+  @@map("estado_denuncia")
+  @@schema("citizen")
+}
+
+model DenunciaConteudo {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  municipioId   String            @map("municipio_id") @db.Uuid
+  demandaId     String            @map("demanda_id") @db.Uuid
+  comentarioId  String?           @map("comentario_id") @db.Uuid
+  denuncianteId String            @map("denunciante_id") @db.Uuid
+  motivo        MotivoDenuncia
+  estado        EstadoDenuncia    @default(PENDENTE)
+  criadaEm      DateTime          @default(now()) @map("criada_em") @db.Timestamptz(3)
+  revisadaEm    DateTime?         @map("revisada_em") @db.Timestamptz(3)
+  demanda       Demanda           @relation(fields: [municipioId, demandaId], references: [municipioId, id], onDelete: Restrict, onUpdate: Restrict)
+  comentario    ComentarioDemanda? @relation(fields: [municipioId, demandaId, comentarioId], references: [municipioId, demandaId, id], onDelete: Restrict, onUpdate: Restrict)
+  denunciante   Usuario           @relation(fields: [denuncianteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([municipioId, estado, criadaEm, id])
+  @@map("denuncias_conteudo")
+  @@schema("citizen")
+}
+
+model NotificacaoDemanda {
+  id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  municipioId String              @map("municipio_id") @db.Uuid
+  demandaId   String              @map("demanda_id") @db.Uuid
+  autorId     String              @map("autor_id") @db.Uuid
+  eventoId    String              @map("evento_id") @db.Uuid
+  resultado   VisibilidadeDemanda
+  criadaEm    DateTime            @map("criada_em") @db.Timestamptz(3)
+  lidaEm      DateTime?           @map("lida_em") @db.Timestamptz(3)
+  demanda     Demanda             @relation(fields: [municipioId, demandaId, autorId], references: [municipioId, id, autorId], onDelete: Restrict, onUpdate: Restrict)
+  evento      EventoOutbox        @relation(fields: [municipioId, eventoId], references: [municipioId, eventId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([eventoId, autorId])
+  @@index([municipioId, demandaId, criadaEm])
+  @@map("notificacoes_demanda")
+  @@schema("automation")
 }
